@@ -161,6 +161,11 @@ const AI = (() => {
     return lines.join("\n");
   }
 
+  function isReasoningModel() {
+    const m = String(cfg.model || "").toLowerCase();
+    return cfg.provider === "groq" && /gpt-oss|qwen|deepseek-r|kimi/.test(m);
+  }
+
   /* ---------- transport (OpenAI-compatible chat completions) ---------- */
   async function complete(messages, maxTokens, temperature) {
     const base = (cfg.baseUrl || "").trim().replace(/\/+$/, "");
@@ -180,6 +185,9 @@ const AI = (() => {
         messages,
         max_tokens: maxTokens,
         temperature: temperature == null ? 1.0 : temperature,
+        // gpt-oss and friends spend the token budget thinking and can answer with
+        // an empty string; low effort leaves room for the actual text
+        ...(isReasoningModel() ? { reasoning_effort: "low" } : {}),
       }),
     });
     if (!res.ok) {
@@ -196,10 +204,12 @@ const AI = (() => {
     }
     const data = await res.json();
     const msg = data && data.choices && data.choices[0] && data.choices[0].message;
-    const content = msg ? msg.content : "";
-    if (typeof content === "string") return content;
-    if (Array.isArray(content)) return content.map(c => (c && (c.text || c.content)) || "").join("");
-    return "";
+    let content = msg ? msg.content : "";
+    if (Array.isArray(content)) content = content.map(c => (c && (c.text || c.content)) || "").join("");
+    content = typeof content === "string" ? content : "";
+    // reasoning models often leave content empty and put everything in `reasoning`
+    if (!content.trim() && msg && typeof msg.reasoning === "string") return msg.reasoning;
+    return content;
   }
 
   function parseJSONArray(text) {
@@ -231,7 +241,12 @@ const AI = (() => {
     lastError = (err && err.message) || String(err || "request failed");
     persist();
   }
-  function succeed() { backoffLevel = 0; backoffUntil = 0; }
+  function succeed() { backoffLevel = 0; backoffUntil = 0; lastError = ""; }
+  /* a changed key/provider/model deserves an immediate retry, not the rest of the backoff */
+  function resetAttempts() {
+    backoffLevel = 0; backoffUntil = 0; lastError = "";
+    lastChatAt = 0; lastEmailAt = 0;
+  }
   function inBackoff() { return Date.now() < backoffUntil; }
 
   /* ---------- chat batch ---------- */
@@ -453,6 +468,7 @@ const AI = (() => {
     const sw = el("div", "switch" + (cfg.enabled ? " on" : ""));
     sw.addEventListener("click", () => {
       cfg.enabled = !cfg.enabled; sw.classList.toggle("on");
+      if (cfg.enabled) resetAttempts();
       persist(); status.innerHTML = aiStatusHtml(); cb();
       if (window.Audio2) Audio2.click();
     });
@@ -474,7 +490,7 @@ const AI = (() => {
       const p = PRESETS[cfg.provider];
       if (p && p.baseUrl) cfg.baseUrl = p.baseUrl;
       if (p && p.model) cfg.model = p.model;
-      persist(); cb(); renderSettings(container, onChange);
+      resetAttempts(); persist(); cb(); renderSettings(container, onChange);
     });
     pRow.appendChild(sel); container.appendChild(pRow);
 
@@ -482,21 +498,21 @@ const AI = (() => {
     const bRow = row("Base URL (OpenAI-compatible)");
     const base = el("input", "inp"); base.value = cfg.baseUrl || "";
     base.placeholder = "https://api.groq.com/openai/v1";
-    base.addEventListener("change", () => { cfg.baseUrl = base.value.trim(); persist(); cb(); });
+    base.addEventListener("change", () => { cfg.baseUrl = base.value.trim(); resetAttempts(); persist(); cb(); });
     bRow.appendChild(base); container.appendChild(bRow);
 
     // model
     const mRow = row("Model");
     const model = el("input", "inp"); model.value = cfg.model || "";
     model.placeholder = "openai/gpt-oss-20b";
-    model.addEventListener("change", () => { cfg.model = model.value.trim(); persist(); cb(); });
+    model.addEventListener("change", () => { cfg.model = model.value.trim(); resetAttempts(); persist(); cb(); });
     mRow.appendChild(model); container.appendChild(mRow);
 
     // key
     const kRow = row("API key (stored only in your browser)");
     const key = el("input", "inp"); key.type = "password"; key.value = cfg.key || "";
     key.placeholder = "sk-…  (never leaves this machine except to your provider)";
-    key.addEventListener("change", () => { cfg.key = cleanKey(key.value); key.value = cfg.key; persist(); status.innerHTML = aiStatusHtml(); cb(); });
+    key.addEventListener("change", () => { cfg.key = cleanKey(key.value); key.value = cfg.key; resetAttempts(); persist(); status.innerHTML = aiStatusHtml(); cb(); });
     kRow.appendChild(key); container.appendChild(kRow);
 
     if (PRESETS[cfg.provider] && PRESETS[cfg.provider].keyUrl) {
@@ -561,10 +577,18 @@ const AI = (() => {
       const wasBusy = busy; busy = true;
       try {
         const text = await complete(
-          [{ role: "user", content: "Reply with exactly: OK" }], 16, 0
+          [{ role: "user", content: "Reply with exactly: OK" }], 128, 0
         );
         busy = wasBusy;
-        return { ok: true, msg: "Connected. Model replied: " + String(text || "(empty)").slice(0, 40) };
+        const said = String(text || "").trim();
+        // a 200 proves key, URL and model are accepted; an empty answer is a model
+        // quirk, not a broken setup, so don't call it a failure
+        return {
+          ok: true,
+          msg: said
+            ? "Connected. Model replied: " + said.slice(0, 40)
+            : "Connected. The model answered with no text (reasoning models often do); chat batches still work.",
+        };
       } finally { busy = wasBusy; }
     } catch (e) {
       return { ok: false, msg: e.status === 401 ? "401 unauthorized — the provider rejected this key" : (e.message || "request failed") };
@@ -598,6 +622,7 @@ const AI = (() => {
             cfg.model = p.model || cfg.model;
             cfg.key = cleanKey(keyEl.value);
             cfg.enabled = true;
+            resetAttempts();
             persist();
             if (!cfg.key) { h.close(); return; }
             const r = await testConnection();
