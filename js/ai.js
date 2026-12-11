@@ -60,6 +60,7 @@ const AI = (() => {
     let parsed = {};
     if (raw) { try { parsed = JSON.parse(raw) || {}; } catch (e) { parsed = {}; } }
     cfg = Object.assign({}, DEFAULTS, parsed);
+    cfg.key = cleanKey(cfg.key);
     // migrate older/blank provider → keep fields coherent
     if (!PRESETS[cfg.provider]) cfg.provider = "groq";
     chatQueue = Array.isArray(parsed.chatQueue) ? parsed.chatQueue.filter(validChat) : [];
@@ -86,6 +87,14 @@ const AI = (() => {
         lastChatAt, lastEmailAt, backoffLevel, backoffUntil, lastError, lastLineAt,
       }));
     } catch (e) { /* quota — never fatal */ }
+  }
+
+  /* people paste keys with a Bearer prefix, quotes, or a stray newline */
+  function cleanKey(v) {
+    return String(v || "")
+      .replace(/[\s\u00a0]+/g, "")
+      .replace(/^bearer/i, "")
+      .replace(/^["']|["']$/g, "");
   }
 
   function hasKey() { return !!(cfg && cfg.key && cfg.key.trim()); }
@@ -487,7 +496,7 @@ const AI = (() => {
     const kRow = row("API key (stored only in your browser)");
     const key = el("input", "inp"); key.type = "password"; key.value = cfg.key || "";
     key.placeholder = "sk-…  (never leaves this machine except to your provider)";
-    key.addEventListener("change", () => { cfg.key = key.value.trim(); persist(); status.innerHTML = aiStatusHtml(); cb(); });
+    key.addEventListener("change", () => { cfg.key = cleanKey(key.value); key.value = cfg.key; persist(); status.innerHTML = aiStatusHtml(); cb(); });
     kRow.appendChild(key); container.appendChild(kRow);
 
     if (PRESETS[cfg.provider] && PRESETS[cfg.provider].keyUrl) {
@@ -587,7 +596,7 @@ const AI = (() => {
             const p = PRESETS[cfg.provider];
             cfg.baseUrl = p.baseUrl || cfg.baseUrl;
             cfg.model = p.model || cfg.model;
-            cfg.key = (keyEl.value || "").trim();
+            cfg.key = cleanKey(keyEl.value);
             cfg.enabled = true;
             persist();
             if (!cfg.key) { h.close(); return; }
