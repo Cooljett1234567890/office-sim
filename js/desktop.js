@@ -264,3 +264,6 @@ const Desktop = (() => {
 
   return { init, open, close, openApp, notify, toggleStart, get isOpen() { return emp !== null; }, get emp() { return emp; }, WALLPAPERS, ACCENTS };
 })();
+
+/* expose for cross-module + window.X guards */
+window.Desktop = Desktop;

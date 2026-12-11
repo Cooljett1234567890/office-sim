@@ -10,7 +10,7 @@ Apps.registry.mgmt = {
       <div class="set-body"></div>
     </div>`;
     const nav = body.querySelector(".set-nav"), page = body.querySelector(".set-body");
-    const tabs = [["overview", "📈 Overview"], ["projects", "🚀 Projects"], ["teams", "👥 Teams"], ["launch", "🛰 GLASSWING"], ["roster", "🧑‍🤝‍🧑 Roster"], ["expansion", "🏗 Expansion"], ["reports", "📝 Reports"], ["save", "💾 Save"]];
+    const tabs = [["overview", "📈 Overview"], ["projects", "🚀 Projects"], ["teams", "👥 Teams"], ["launch", "🛰 GLASSWING"], ["rivals", "🦈 Competitors"], ["roster", "🧑‍🤝‍🧑 Roster"], ["expansion", "🏗 Expansion"], ["reports", "📝 Reports"], ["save", "💾 Save"]];
     let cur = w.args.tab || "overview";
     let selProject = w.args.projectId || null;
     function renderNav() {
@@ -27,6 +27,7 @@ Apps.registry.mgmt = {
       else if (cur === "projects") pageProjects();
       else if (cur === "teams") pageTeams();
       else if (cur === "launch") pageLaunch();
+      else if (cur === "rivals") pageRivals();
       else if (cur === "roster") pageRoster();
       else if (cur === "expansion") pageExpansion();
       else if (cur === "reports") pageReports();
@@ -392,6 +393,35 @@ Apps.registry.mgmt = {
         const b = card.querySelector(`[data-f="${f.id}"]`);
         if (b) b.addEventListener("click", () => { const r = Company.buyFacility(f); if (!r.ok) showErr(page, r.reason); renderPage(); });
       }
+    }
+
+    /* ----- competitors ----- */
+    function pageRivals() {
+      page.appendChild(el("h2", "", "Competitive landscape"));
+      if (!window.Rivals) { page.appendChild(el("div", "hq-muted", "Rival tracking unavailable.")); return; }
+      const wrap = el("div", "hq-rivals");
+      wrap.innerHTML = Rivals.newsHtml();
+      page.appendChild(wrap);
+      if (!Rivals.active()) {
+        page.appendChild(el("div", "hq-muted", "The market is quiet until GLASSWING ships. Then the sharks arrive."));
+        return;
+      }
+      const row = el("div", "ip-actions");
+      const b1 = el("button", "", "🔍 Competitor deep dive");
+      b1.addEventListener("click", () => {
+        const r = Rivals.state();
+        const lines = Rivals.LABS.map(l => {
+          const lab = r.labs.find(x => x.id === l.id);
+          return `${l.icon} <b>${l.name}</b> — ${Math.round(lab.share)}% share · heat ${Math.round(lab.heat)}/100 · ${lab.attacks} hostile moves<br><span class="hq-muted">${l.blurb}</span>`;
+        }).join("<br><br>");
+        UI.modal({ title: "Competitor deep dive", icon: "🗂️", wide: true,
+          body: `<div class="ui-prose">${lines}<br><br><span class="ui-muted">Your share: ${Math.round(Rivals.yourShare())}%</span></div>`,
+          actions: [{ label: "Close", kind: "ghost", on: h => h.close() }] });
+      });
+      const b2 = el("button", "", "📰 Force a market event");
+      b2.addEventListener("click", () => Rivals.fireChoice());
+      row.append(b1, b2);
+      page.appendChild(row);
     }
 
     /* ----- reports ----- */

@@ -218,6 +218,34 @@ const Office = (() => {
     ctx.beginPath(); ctx.moveTo(1858, 500); ctx.lineTo(1878, 500); ctx.stroke();
     ctx.strokeStyle = "#2e86c1"; ctx.beginPath(); ctx.moveTo(1858, 514); ctx.lineTo(1874, 514); ctx.stroke();
     ctx.strokeStyle = "#7d3c98"; ctx.beginPath(); ctx.moveTo(1858, 528); ctx.lineTo(1868, 528); ctx.stroke();
+    // arcade cabinet (always present — to the left of the lounge, at x~1050,y~1005)
+    (function drawCabinet() {
+      const cx = 1030, cy = 990;
+      // body
+      ctx.fillStyle = "#2b2438"; rr(cx - 26, cy - 86, 52, 86, 8); ctx.fill();
+      ctx.fillStyle = "#3a3350"; rr(cx - 24, cy - 84, 48, 80, 9); ctx.fill();
+      // screen bezel
+      ctx.fillStyle = "#0d1020"; rr(cx - 20, cy - 78, 40, 32, 5); ctx.fill();
+      const g = ctx.createLinearGradient(cx - 18, cy - 76, cx + 18, cy - 50);
+      g.addColorStop(0, "#2b6bff"); g.addColorStop(1, "#8a3cff");
+      ctx.fillStyle = g; rr(cx - 17, cy - 75, 34, 26, 4); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fillRect(cx - 13, cy - 70, 10, 3); ctx.fillRect(cx - 13, cy - 63, 18, 3);
+      // control panel
+      ctx.fillStyle = "#4a4060"; rr(cx - 22, cy - 40, 44, 12, 3); ctx.fill();
+      // buttons
+      const cols = ["#ff5c8a", "#ffc83d", "#4fc3e8"];
+      cols.forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(cx - 9 + i * 9, cy - 34, 3, 0, 7); ctx.fill(); });
+      // marquee
+      ctx.fillStyle = "#ffc83d"; ctx.font = "700 8px Segoe UI"; ctx.textAlign = "center";
+      ctx.fillText("ARCADE", cx, cy - 6); ctx.textAlign = "left";
+      // blinking glow when someone is playing
+      const playing = SIM.player && Math.hypot(SIM.player.x - cx, SIM.player.y - cy) < 70;
+      if (playing) {
+        ctx.fillStyle = `rgba(124,92,255,${0.16 + Math.sin(Date.now() / 220) * 0.08})`;
+        ctx.beginPath(); ctx.arc(cx, cy - 62, 62, 0, 7); ctx.fill();
+      }
+    })();
+
     // Biscuit the office dog
     const bx = 1000 + Math.sin(Date.now() / 4000) * 180, by = 970;
     ctx.fillStyle = "#d9a44a"; ctx.beginPath(); ctx.ellipse(bx, by, 16, 10, 0, 0, 7); ctx.fill();
@@ -489,3 +517,6 @@ const Office = (() => {
 
   return { init, render, screenToWorld, worldToScreen, zoomAt, centerOn, cam, hitTest, drawWalker, clampCam, drawPerson, drawPersonPreview, get canvas() { return canvas; } };
 })();
+
+/* expose for cross-module + window.X guards */
+window.Office = Office;

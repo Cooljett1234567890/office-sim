@@ -267,3 +267,6 @@ const Memory = (() => {
 
 /* alias: jokes engine is part of Memory */
 const Jokes = Memory;
+
+/* expose for cross-module + window.X guards */
+window.Memory = Memory;

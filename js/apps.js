@@ -952,3 +952,6 @@ const Apps = (() => {
 
   return { registry, init, pushChat, officeNote, desktopIcons, startMenuApps, fileTree, Persona, get CHATS() { return CHATS; } };
 })();
+
+/* expose for cross-module + window.X guards */
+window.Apps = Apps;

@@ -64,6 +64,10 @@ const Events = (() => {
         else if (choice === "tipoff") startTipoff();
         else if (choice === "argument") startArgument();
       }
+      // decision events: the office asks you a question you cannot ignore
+      if (window.Rivals && Math.random() < dt * 0.0016) {
+        if (flag("decision" + Math.floor(SIM.minutes / 90))) Rivals.fireChoice();
+      }
     }
 
     // birthday at 15:00
@@ -208,6 +212,7 @@ const Events = (() => {
     Company.progressDay();
     Company.endOfDayFinance();
     Investors.dailyDrift();
+    if (window.Rivals) Rivals.dailyTick();
     const fade = $("#day-fade");
     fade.classList.add("show");
     setTimeout(() => {
@@ -248,6 +253,7 @@ const Events = (() => {
       fade.querySelector(".fade-text").textContent = `— Day ${SIM.day} —`;
       setTimeout(() => { fade.classList.remove("show"); endDay._running = false; }, 900);
       writeSave();
+      if (window.Progression) Progression.addXp(15, "day");
       officeToast(`☀️ Day ${SIM.day}. ${DAYS[(SIM.day - 1) % 5]}. Cash: $${Math.round(SAVE.company.cash).toLocaleString()}. Fresh coffee. Fresh bugs.`);
     }, 1300);
   }
@@ -266,3 +272,6 @@ const Events = (() => {
 
   return { update, banner };
 })();
+
+/* expose for cross-module + window.X guards */
+window.Events = Events;

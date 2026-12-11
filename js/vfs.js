@@ -154,3 +154,6 @@ const VFS = (() => {
 
   return { FOLDERS, emptyTree, seed, get, list, writeFile, readFile, createFolder, remove, rename, move, splitPath, nodeAt, uniqueName, nextPaintPath };
 })();
+
+/* expose for cross-module + window.X guards */
+window.VFS = VFS;

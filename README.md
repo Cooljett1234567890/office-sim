@@ -2,8 +2,10 @@
 
 You are the boss. Create a character, physically walk around a living AI-startup
 office, manage real employees with memories, run projects and finances, keep
-demanding investors happy, and snoop through interconnected employee computers —
-complete with real YouTube embeds and a fully synthesized soundscape.
+demanding investors happy, fight off rival AI labs that want your market, and
+snoop through interconnected employee computers — complete with real YouTube
+embeds, a fully synthesized soundscape, nine playable arcade cabinets, and a
+company-wide progression system.
 
 Pure vanilla HTML/CSS/JS. No frameworks, no build step, no assets.
 
@@ -21,8 +23,60 @@ Pure vanilla HTML/CSS/JS. No frameworks, no build step, no assets.
 | Click employee | Inspect & manage them (talk, tasks, reviews, warnings, bonuses, promotions, firing) |
 | Click a monitor | Use that employee's computer |
 | Click **your** monitor (right side, below the meeting room) | SynergyHQ, Investor Relations, Hiring Board |
+| **G** / 🕹️ HUD | Arcade lobby — nine minigames |
+| **O** / ⭐ HUD | Objectives & Progress (objectives, perks, achievements, competitors) |
 
 Typing in any text field never moves your character.
+
+## The arcade (nine minigames)
+
+The 8-bit cabinet in the break room (or the 🕹️ HUD button / **G**) opens a lobby of
+nine self-contained games. Each runs on its own fixed-tick loop, plays through
+keyboard (and tap on mobile), scores you, and pays out **cash, morale and XP** at
+the end — winning more is worth more, so they're a genuine alternative to grinding
+projects between days.
+
+| Game | What you do |
+|---|---|
+| 🐛 **Bug Squash** | Click/hit squirming bugs before they escape the build |
+| ☕ **Coffee Rush** | Catch the falling coffee orders, keep the office caffeinated |
+| ⌨️ **Code Sprint** | Type the drifting snippets before they scroll off |
+| 📊 **Slide the Sheet** | Drag the cell into the target column under time pressure |
+| 🛗 **Elevator Pitch** | Pick the strongest pitch line before the doors open |
+| 🗄️ **Stack the Servers** | Stack falling racks squarely — one wobble and it's downtime |
+| 🧑‍💼 **Whack-a-Manager** | Bon..err, tap the right manager, avoid the wrong ones |
+| 🔀 **Merge the Metrics** | Slide tiles to combine matching KPIs |
+| 💰 **Budget Balance** | Keep spend under the line across a chaotic quarter |
+
+## Progression, perks & objectives
+
+A company-wide XP system ties every activity together: shipping projects,
+running minigames, winning investor meetings and surviving rival attacks all
+feed **XP → levels** (220 XP per level). Each level grants a **perk point** to
+spend in SynergyHQ → ⭐ Perks (or the O panel):
+
+- ☕ Office Espresso Bar, 🧲 Referral Bonus, 🌊 Deep Work Blocks, 📣 Hype Machine,
+  🧷 Retention Package, 🎯 Quality Gate, 🚪 Flexible Contracting, 🕵️ Competitive Intel —
+  each hooks real systems (coffee morale, hiring cost/skill, project progress,
+  GLASSWING adoption, stress/morale decay, ship quality, firing cost, rival
+  telegraphs).
+
+An **objective chain** of eight goals walks you from "hire your first engineer"
+to "survive a buyout attempt" — each claims an XP + cash reward. Achievements
+from the base game are browsable in the same panel, alongside a **Competitors**
+tab.
+
+## Rival AI labs
+
+Once **GLASSWING** launches, four rival labs — **MAGMA Labs, Vertex Cognition,
+Halcyon Research, Nantucket AI** — start competing for the same market and take a
+**daily turn**: they poach staff, clone your product, buy out your position, or
+sabotage morale, each reported in a live news feed. A market-share model tracks
+your slice against theirs; letting it slide costs revenue. Rival moves also fire
+**choice events** — eight scripted dilemmas (a poached engineer asking to come
+back, a cloning accusation, a hostile buyout offer, etc.) where you pick from
+three options and live with the outcome. Accepting a buyout ends the run;
+declining triggers a market squeeze.
 
 ## The company layer
 
@@ -114,6 +168,11 @@ js/desktop.js       AcornOS shell + window manager
 js/apps.js          built-in apps (Explorer, chat, mail, paint, terminal…)
 js/mgmt.js          SynergyHQ dashboard (teams, GLASSWING launch), Investor Relations, Hiring Board
 js/browser.js       tabbed browser, fake sites, YouTube embeds
+js/ui.js            shared modal/dialog layer, HUD chrome, stat bars, toasts
+js/arcade.js        nine playable minigames + payout into cash/morale/XP
+js/progression.js   XP, company levels, perks, eight-goal objective chain
+js/rivals.js        rival AI labs, market-share model, choice events, news feed
+js/growth.js        Objectives & Progress panel (objectives/perks/achievements/competitors)
 js/main.js          boot, input (keyboard + touch), game loop
 ```
 

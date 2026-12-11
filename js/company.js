@@ -104,19 +104,21 @@ const Company = (() => {
   }
 
   function hire(candidate) {
-    if (SAVE.company.cash < 1200) return { ok: false, reason: "Not enough cash for the $1,200 onboarding kit." };
+    const hireCost = (SAVE.perkEffects && SAVE.perkEffects.recruit) ? 800 : 1200;
+    if (SAVE.company.cash < hireCost) return { ok: false, reason: `Not enough cash for the $${hireCost.toLocaleString()} onboarding kit.` };
     const free = freeDesks();
     if (!free.length) return { ok: false, reason: "No free desks. Buy one from the Expansion tab ($1,800)." };
     const desk = free.includes(12 + SAVE.expandedDesks - 1) && SAVE.expandedDesks ? free[free.length - 1] : free[0];
     const e = makeEmployee({ first: candidate.first, last: candidate.last, role: candidate.role, personality: candidate.personality, skills: candidate.skills, desk, salary: candidate.ask });
     registerEmployee(e, true);
-    SAVE.company.cash -= 1200;
+    SAVE.company.cash -= hireCost;
     // seat them immediately if it's a workday
     e.away = false;
     const d = Employees.deskPos(e);
     e.x = SPOTS.exit.x; e.y = SPOTS.exit.y - 10;
     e.arrive = SIM.minutes + 1;
     unlockAchievement("hired");
+    if (window.Progression) Progression.addXp(25, "hire");
     Persistence.write();
     return { ok: true, emp: e };
   }
@@ -218,7 +220,8 @@ const Company = (() => {
         mult *= 0.6 + (e.morale / 100) * 0.55;         // morale matters
         mult *= 1.1 - (e.stress / 100) * 0.45;          // stress hurts
         if (e.sickToday) mult = 0;
-        const daily = (14 + fit / 6) * mult * rnd(0.85, 1.15);
+        let daily = (14 + fit / 6) * mult * rnd(0.85, 1.15);
+        if (SAVE.perkEffects && SAVE.perkEffects.flow) daily *= 1.12;
         p.workDone += daily;
         p.quality = p.quality * 0.96 + (fit * 0.4 + (e.personality === "perfectionist" ? 12 : 0) + (e.morale * 0.25)) * 0.04;
         qualitySum += fit; qualityN++;
@@ -234,6 +237,7 @@ const Company = (() => {
 
   function completeProject(p) {
     p.status = "done";
+    if (SAVE.perkEffects && SAVE.perkEffects.sharpeye) p.quality = clamp(p.quality + 6, 0, 100);
     const grade = p.quality >= 78 ? "S" : p.quality >= 64 ? "A" : p.quality >= 48 ? "B" : "C";
     const mult = { S: 1.25, A: 1.1, B: 1.0, C: 0.8 }[grade];
     const payout = Math.round(p.budget * mult);
@@ -258,6 +262,7 @@ const Company = (() => {
     officeToast(`🚀 SHIPPED: ${p.name} — grade ${grade} — +$${payout.toLocaleString()}`, "gold");
     Audio2.chime();
     unlockAchievement("shipped");
+    if (window.Progression) Progression.addXp(40 + (p.onTime ? 20 : 0), "ship");
     Investors.evaluate("projectDone", p);
     Persistence.write();
     return payout;
@@ -314,8 +319,9 @@ const Company = (() => {
       if (e.status !== "active") continue;
       // drift toward personality baseline
       const base = e.personality === "workaholic" ? 62 : e.personality === "slacker" ? 55 : 68;
-      e.morale += (base - e.morale) * 0.15;
-      e.stress += (20 - e.stress) * 0.2;
+      const soft = (SAVE.perkEffects && SAVE.perkEffects.retention) ? 0.5 : 1;
+      e.morale += (base - e.morale) * 0.15 * soft;
+      e.stress += (20 - e.stress) * 0.2 * 0.7;
       if (e.stress > 80) e.morale -= 2;
       e.morale = clamp(e.morale, 0, 100);
       e.stress = clamp(e.stress, 0, 100);
@@ -572,3 +578,6 @@ Company.reportText = function () {
   }
   return lines.join("\n");
 };
+
+/* expose for cross-module + window.X guards */
+window.Company = Company;

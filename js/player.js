@@ -184,8 +184,9 @@ const Player = (() => {
     if (p < 70 && p < bd) { best = { kind: "printer", label: "Print a financial report" }; bd = p; }
     const m = Math.hypot(1650 - entity.x, 315 - entity.y);
     if (m < 110 && m < bd) { best = { kind: "meeting", label: "Call an all-hands meeting" }; bd = m; }
-    const a = Math.hypot(170 - entity.x, 695 - entity.y);
-    if (a < 80 && a < bd && SAVE.facilities.includes("arcade")) { best = { kind: "arcade", label: "De-stress at the arcade" }; bd = a; }
+    const arcPos = SAVE.facilities.includes("arcade") ? { x: 170, y: 695 } : { x: 1050, y: 1005 };
+    const a = Math.hypot(arcPos.x - entity.x, arcPos.y - entity.y);
+    if (a < 80 && a < bd) { best = { kind: "arcade", label: SAVE.facilities.includes("arcade") ? "Play at the arcade corner" : "Sneak a game on the office PC" }; bd = a; }
     const w = Math.hypot(1850 - entity.x, 590 - entity.y);
     if (w < 80 && w < bd) { best = { kind: "whiteboard", label: "Study the project board" }; bd = w; }
     return best;
@@ -233,9 +234,10 @@ const Player = (() => {
     officeToast("🖨️ Financial report printed to your Documents folder.");
   }
   function doArcade() {
+    Audio2.chime();
+    if (window.Arcade) { Arcade.lobby(); return; }
     entity.stress = clamp(entity.stress - 15, 0, 100);
     entity.morale = clamp(entity.morale + 6, 0, 100);
-    Audio2.chime();
     officeToast("🕹️ You beat the high score in 41 seconds. The staff pretend to be impressed.");
   }
 
@@ -443,3 +445,6 @@ const Interact = (() => {
 
   return { init, close, showEmployee, showMeeting, showProjects, get open() { return !!current; } };
 })();
+
+/* expose for cross-module + window.X guards */
+window.Player = Player;

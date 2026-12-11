@@ -385,3 +385,6 @@ var Apps2 = {
   note(kind, text) { if (window.Apps && Apps.officeNote) Apps.officeNote(kind, text); },
   noteSnooze() { unlockAchievement("snooze"); },
 };
+
+/* expose for cross-module + window.X guards */
+window.Employees = Employees;

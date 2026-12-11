@@ -15,6 +15,7 @@
   Interact.init();
   Company.seedFresh();
   Player.init();
+  Progression.init();
   bindInput();
   bindButtons();
 
@@ -27,6 +28,7 @@
       Events.update(dts);
       Employees.update(dts);
       Player.update(dts);
+      Progression.update(dts);
       Persistence.tick(dts);
     }
     // camera: player follow > npc follow > free
@@ -207,6 +209,8 @@
         }
         if (k === "e") Player.interact();
         if (k === "q") { Player.standUp(); }
+        if (k === "g") Arcade.lobby();
+        if (k === "o") GrowthPanel.open();
       }
       if (e.key === "Escape") {
         if (Interact.open) { Interact.close(); return; }
@@ -293,6 +297,8 @@
 
   /* ---------------- buttons ---------------- */
   function bindButtons() {
+    $("#btn-arcade").addEventListener("click", () => { Audio2.click(); Arcade.lobby(); });
+    $("#btn-growth").addEventListener("click", () => { Audio2.click(); GrowthPanel.open(); });
     $("#btn-mute").addEventListener("click", () => {
       SAVE.settings.sound = !SAVE.settings.sound;
       Audio2.setMuted(!SAVE.settings.sound);
@@ -303,7 +309,43 @@
     $("#btn-mute").textContent = SAVE.settings.sound ? "🔊" : "🔇";
     $("#dt-vol").textContent = SAVE.settings.sound ? "🔊" : "🔇";
     $("#btn-help").addEventListener("click", () => {
-      officeToast(`🏢 <b>Synergy Labs</b> — Day ${SIM.day} · Cash $${Math.round(SAVE.company.cash).toLocaleString()}<br>WASD: walk · E: interact · Q: stand up · Drag: pan · Scroll: zoom<br>Click employees: inspect/manage · Click monitors: their PC · Your desk: SynergyHQ`);
+      UI.modal({
+        title: "Synergy Labs — help", icon: "❔", wide: true,
+        body: `<div class="ui-prose ui-help">
+          <p><b>You are the boss.</b> Walk the floor, run the company, ship GLASSWING, and outgrow the rival labs.</p>
+          <div class="ui-help-grid">
+            <div><h4>🎮 Controls</h4>
+              <ul>
+                <li><b>WASD / arrows</b> — walk</li>
+                <li><b>E</b> — interact (people, coffee, printer, board)</li>
+                <li><b>Q</b> — stand up from your desk</li>
+                <li><b>G</b> — arcade corner</li>
+                <li><b>O</b> — objectives &amp; perks</li>
+                <li><b>Esc</b> — close window / leave a PC</li>
+                <li>Drag — pan · Scroll — zoom</li>
+              </ul></div>
+            <div><h4>🏢 Running the company</h4>
+              <ul>
+                <li>Click <b>monitors</b> to use a PC — your own has SynergyHQ, Investors and Hiring.</li>
+                <li><b>SynergyHQ → Projects</b> to start work; assign people to projects.</li>
+                <li><b>SynergyHQ → GLASSWING</b> to launch the product and set pricing.</li>
+                <li>Keep cash positive: salaries come out every workday.</li>
+              </ul></div>
+            <div><h4>⭐ Progression</h4>
+              <ul>
+                <li>Everything you do gives <b>XP</b> — levels unlock <b>perks</b> (press O).</li>
+                <li>Objectives in the top bar are your next step.</li>
+                <li>Arcade games pay cash, morale and XP (press G).</li>
+              </ul></div>
+            <div><h4>🦈 After launch</h4>
+              <ul>
+                <li>Rival labs start moving: poaching, cloning, sabotage, buyouts.</li>
+                <li>Watch market share in the top bar and in <b>Competitors</b>.</li>
+              </ul></div>
+          </div>
+        </div>`,
+        actions: [{ label: "Got it", kind: "primary", on: h => h.close() }],
+      });
     });
     setTimeout(() => {
       if (SAVE.player) officeToast(`☀️ Back at the office, ${SAVE.player.first}. Day ${SIM.day}, ${fmtTime(SIM.minutes)}. Cash: $${Math.round(SAVE.company.cash).toLocaleString()}.`);

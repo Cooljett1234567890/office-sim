@@ -97,7 +97,8 @@ const Product = (() => {
     const satF = 0.5 + p.satisfaction / 100 * 0.7;
     const qF = 0.6 + p.quality / 100 * 0.6;
     const hype = daysSinceLaunch <= 2 ? 1.5 : 1;    // launch-window bump
-    const gained = Math.max(0, Math.round(m.adoption * 6 * demandFactor(p) * mMult * satF * qF * hype * rnd(0.8, 1.2)));
+    const hypePerk = (SAVE.perkEffects && SAVE.perkEffects.hype) ? 1.25 : 1;
+    const gained = Math.max(0, Math.round(m.adoption * 6 * demandFactor(p) * mMult * satF * qF * hype * hypePerk * rnd(0.8, 1.2)));
     p.customers = Math.max(0, p.customers - lost + gained);
 
     // money (monthly price → daily; enterprise pays in lumps)
