@@ -16,6 +16,7 @@
   Company.seedFresh();
   Player.init();
   Progression.init();
+  if (window.AI && AI.init) AI.init();
   bindInput();
   bindButtons();
 
@@ -30,6 +31,7 @@
       Player.update(dts);
       Progression.update(dts);
       Persistence.tick(dts);
+      if (window.AI && AI.update) AI.update(dts);
     }
     // camera: player follow > npc follow > free
     const p = SIM.player;

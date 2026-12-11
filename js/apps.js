@@ -555,7 +555,7 @@ const Apps = (() => {
         <div class="set-body"></div>
       </div>`;
       const nav = body.querySelector(".set-nav"), page = body.querySelector(".set-body");
-      const tabs = [["personalization", "🎨 Personalization"], ["sound", "🔊 Sound"], ["about", "ℹ️ About"], ["achievements", "🏆 Achievements"]];
+      const tabs = [["personalization", "🎨 Personalization"], ["sound", "🔊 Sound"], ["ai", "🤖 AI"], ["about", "ℹ️ About"], ["achievements", "🏆 Achievements"]];
       let cur = w.args.tab || "personalization";
       function renderNav() {
         nav.innerHTML = "";
@@ -594,6 +594,12 @@ const Apps = (() => {
           sw.addEventListener("click", () => { SAVE.settings.sound = !SAVE.settings.sound; Audio2.setMuted(!SAVE.settings.sound); $("#btn-mute").textContent = SAVE.settings.sound ? "🔊" : "🔇"; $("#dt-vol").textContent = SAVE.settings.sound ? "🔊" : "🔇"; sw.classList.toggle("on"); writeSave(); });
           row.appendChild(sw); page.appendChild(row);
           page.appendChild(el("p", "", `<span style="font-size:12px;color:var(--win-muted)">All sounds are synthesized live. No audio files were harmed.</span>`));
+        } else if (cur === "ai") {
+          if (window.AI && AI.renderSettings) {
+            AI.renderSettings(page, () => {});
+          } else {
+            page.appendChild(el("p", "ai-hint", "AI module not loaded."));
+          }
         } else if (cur === "about") {
           page.appendChild(el("h2", "", "About this PC"));
           page.appendChild(el("div", "", `
@@ -672,23 +678,31 @@ const Apps = (() => {
         const text = inp.value.trim(); if (!text) return;
         CHATS[cur].push({ who: emp.name, text });
         inp.value = "";
-        // someone replies
-        setTimeout(() => {
-          const colleague = pick(SIM.employees);
-          CHATS[cur].push({ who: colleague.name, text: pick(["lmk when you're free", "big if true", "adding it to the backlog", "this is the way", "the printer says hi", "did you see the boss? act normal"]) });
-          if (Desktop.isOpen && Desktop.emp === emp) renderMsgs();
-        }, rnd(1500, 4000));
+        // Let the AI reply to the player when it's live; otherwise fall back to canned reply.
+        if (window.AI && AI.isEnabled()) {
+          AI.notePlayer(cur, emp.name, text);
+        } else {
+          setTimeout(() => {
+            const colleague = pick(SIM.employees);
+            CHATS[cur].push({ who: colleague.name, text: pick(["lmk when you're free", "big if true", "adding it to the backlog", "this is the way", "the printer says hi", "did you see the boss? act normal"]) });
+            if (Desktop.isOpen && Desktop.emp === emp) renderMsgs();
+          }, rnd(1500, 4000));
+        }
         renderMsgs(); Audio2.pop();
       }
       renderSide(); renderMsgs();
       // live updates while open
       const iv = setInterval(() => {
         if (!Desktop.isOpen || Desktop.emp !== emp || !msgs.isConnected) { clearInterval(iv); return; }
-        if (Math.random() < 0.25) {
+        // the channel on screen has been read
+        if (chatUnread[cur]) { chatUnread[cur] = 0; renderSide(); }
+        // If AI is live, it drips its own lines via pushChat; don't double up with canned.
+        const aiLive = window.AI && AI.isEnabled();
+        if (!aiLive && Math.random() < 0.25) {
           const colleague = pick(SIM.employees);
           CHATS[cur].push({ who: colleague.name, text: pick(GOSSIP_LINES) });
-          renderMsgs();
         }
+        renderMsgs();
         typing.textContent = Math.random() < 0.5 ? `${pick(SIM.employees).first} is typing…` : "";
       }, 6000);
     },
@@ -710,15 +724,17 @@ const Apps = (() => {
       </div>`;
       const list = body.querySelector(".ml-list"), view = body.querySelector(".ml-view");
       const mails = emp.persona.mail;
+      let activeMail = null;
       function renderList() {
         list.innerHTML = "";
         mails.forEach((m, i) => {
-          const d = el("div", "ml-item" + (m.unread ? " unread" : ""), `
+          const d = el("div", "ml-item" + (m.unread ? " unread" : "") + (m === activeMail ? " active" : ""), `
             <div class="fr"><span>${m.from}</span><span class="dt">${m.time}</span></div>
             <div class="sj">${m.subject}</div>
             <div class="pv">${m.body.slice(0, 60)}…</div>`);
           d.addEventListener("click", () => {
             m.unread = false;
+            activeMail = m;
             list.querySelectorAll(".ml-item").forEach(x => x.classList.remove("active"));
             d.classList.add("active");
             view.innerHTML = `<h2>${m.subject}</h2><div class="meta">From: <b>${m.from}</b> · ${m.time} · To: ${emp.name}</div><div class="body">${m.body}</div>`;
@@ -747,6 +763,15 @@ const Apps = (() => {
         list.appendChild(comp);
       }
       renderList();
+      // live refresh: AI emails (and anything else) land in SAVE.mail while this is open
+      let lastLen = mails.length;
+      const mlIv = setInterval(() => {
+        if (!list.isConnected) { clearInterval(mlIv); return; }
+        if (mails.length !== lastLen) {
+          lastLen = mails.length;
+          renderList();
+        }
+      }, 2500);
     },
   });
 
