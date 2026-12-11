@@ -4,7 +4,7 @@ You are the boss. Create a character, physically walk around a living AI-startup
 office, manage real employees with memories, run projects and finances, keep
 demanding investors happy, fight off rival AI labs that want your market, and
 snoop through interconnected employee computers — complete with real YouTube
-embeds, a fully synthesized soundscape, nine playable arcade cabinets, and a
+embeds, a fully synthesized soundscape, twelve playable arcade cabinets, and a
 company-wide progression system.
 
 Pure vanilla HTML/CSS/JS. No frameworks, no build step, no assets.
@@ -23,15 +23,16 @@ Pure vanilla HTML/CSS/JS. No frameworks, no build step, no assets.
 | Click employee | Inspect & manage them (talk, tasks, reviews, warnings, bonuses, promotions, firing) |
 | Click a monitor | Use that employee's computer |
 | Click **your** monitor (right side, below the meeting room) | SynergyHQ, Investor Relations, Hiring Board |
-| **G** / 🕹️ HUD | Arcade lobby — nine minigames |
+| **G** / 🕹️ HUD | Arcade lobby — twelve minigames |
+| **P** / ⏸ HUD | Cycle game speed 1× → 2× → 4× → pause |
 | **O** / ⭐ HUD | Objectives & Progress (objectives, perks, achievements, competitors) |
 
 Typing in any text field never moves your character.
 
-## The arcade (nine minigames)
+## The arcade (twelve minigames)
 
 The 8-bit cabinet in the break room (or the 🕹️ HUD button / **G**) opens a lobby of
-nine self-contained games. Each runs on its own fixed-tick loop, plays through
+twelve self-contained games. Each runs on its own fixed-tick loop, plays through
 keyboard (and tap on mobile), scores you, and pays out **cash, morale and XP** at
 the end — winning more is worth more, so they're a genuine alternative to grinding
 projects between days.
@@ -47,6 +48,9 @@ projects between days.
 | 🧑‍💼 **Whack-a-Manager** | Bon..err, tap the right manager, avoid the wrong ones |
 | 🔀 **Merge the Metrics** | Slide tiles to combine matching KPIs |
 | 💰 **Budget Balance** | Keep spend under the line across a chaotic quarter |
+| 🦆 **Rubber Duck Debug** | Repeat the duck's growing sequence without breaking it |
+| ☕ **Standup Speedrun** | Answer the standup question fast, and say nothing incriminating |
+| 🚀 **Deploy Freeze** | Land the deploy inside the ever-narrowing change window |
 
 ## Progression, perks & objectives
 
@@ -143,9 +147,9 @@ Documents / Downloads / Pictures`):
   create your boss character (the founder retired to a llama farm).
 - Employees are stored as whitelisted persistent slices; IDs are stable, so
   files, mail, relationships and memories survive reloads.
-- Save management lives in SynergyHQ → Save: save now, export/import JSON,
-  start a new game. Corrupted saves are backed up to
-  `synergy.office.v1.backup` rather than silently wiped.
+- Save management lives in SynergyHQ → Save and in any PC's Settings → 💾 Data:
+  export a JSON backup, import one, or start a brand new company. Corrupted
+  saves are backed up to `synergy.office.v1.backup` rather than silently wiped.
 
 ## Project layout
 
@@ -169,7 +173,7 @@ js/apps.js          built-in apps (Explorer, chat, mail, paint, terminal…)
 js/mgmt.js          SynergyHQ dashboard (teams, GLASSWING launch), Investor Relations, Hiring Board
 js/browser.js       tabbed browser, fake sites, YouTube embeds
 js/ui.js            shared modal/dialog layer, HUD chrome, stat bars, toasts
-js/arcade.js        nine playable minigames + payout into cash/morale/XP
+js/arcade.js        twelve playable minigames + payout into cash/morale/XP
 js/progression.js   XP, company levels, perks, eight-goal objective chain
 js/rivals.js        rival AI labs, market-share model, choice events, news feed
 js/growth.js        Objectives & Progress panel (objectives/perks/achievements/competitors)

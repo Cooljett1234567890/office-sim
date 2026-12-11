@@ -707,3 +707,34 @@ body { overscroll-behavior: none; }
 .ai-setup { max-width: 620px; }
 .ai-setup .set-row input.inp { width: 100%; }
 .ai-err { display: block; margin-top: 4px; font-size: 11px; color: #ff9a9a; font-family: ui-monospace, monospace; word-break: break-word; }
+
+/* ---------- Rubber Duck Debug ---------- */
+.duck-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 6px 0 2px; }
+.duck-status { font-size: 13px; color: #c8cfe0; min-height: 18px; text-align: center; }
+.duck-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(460px, 88%); }
+.duck-pad { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 92px;
+  border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: color-mix(in srgb, var(--pad) 22%, transparent);
+  color: #e8edfa; cursor: pointer; transition: transform .08s, background .12s, box-shadow .12s; }
+.duck-pad:hover { background: color-mix(in srgb, var(--pad) 34%, transparent); }
+.duck-pad.lit { background: var(--pad); box-shadow: 0 0 22px color-mix(in srgb, var(--pad) 70%, transparent); transform: scale(1.04); }
+.duck-pad .dp-key { font-size: 11px; letter-spacing: .12em; opacity: .75; }
+.duck-pad .dp-label { font-size: 13px; font-weight: 600; }
+.duck-start { margin-top: 4px; }
+
+/* ---------- Standup Speedrun ---------- */
+.stand-wrap { display: flex; flex-direction: column; gap: 12px; padding: 8px 4px 4px; }
+.stand-q { font-size: 15px; font-weight: 600; color: #e8edfa; min-height: 42px; }
+.stand-bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; }
+.stand-bar i { display: block; height: 100%; width: 100%; background: #59c98f; transition: background .2s; }
+.stand-opts { display: grid; gap: 8px; }
+.stand-opt { text-align: left; padding: 11px 14px; border-radius: 10px; font-size: 13px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.11); background: rgba(255,255,255,.04); color: var(--win-fg); }
+.stand-opt:hover { background: rgba(79,140,255,.16); border-color: rgba(79,140,255,.5); }
+.stand-opt b { color: #9cc3ff; margin-right: 8px; }
+.stand-opt.good { background: rgba(89,201,143,.22); border-color: rgba(89,201,143,.7); }
+.stand-opt.bad { background: rgba(229,100,124,.2); border-color: rgba(229,100,124,.7); }
+
+/* ---------- game speed / pause ---------- */
+#hud-buttons #btn-speed { font-size: 13px; font-weight: 700; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+#hud-buttons #btn-speed:active { transform: scale(.94); }
+#hud-buttons #btn-speed.paused { background: rgba(232,178,74,.85); color: #1a1207; border-color: rgba(232,178,74,.9); }

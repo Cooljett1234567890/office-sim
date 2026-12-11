@@ -144,7 +144,9 @@ const Desktop = (() => {
     node.addEventListener("mousedown", () => focusWin(w));
     node.querySelector(".close").addEventListener("click", () => closeWin(w));
     node.querySelector(".mini").addEventListener("click", () => { w.min = true; node.style.display = "none"; renderTasks(); Audio2.pop(); });
-    node.querySelector(".maxi").addEventListener("click", () => { w.max = !w.max; node.classList.toggle("maximized", w.max); positionWin(w); Audio2.click(); });
+    const toggleMax = () => { w.max = !w.max; node.classList.toggle("maximized", w.max); positionWin(w); Audio2.click(); };
+    node.querySelector(".maxi").addEventListener("click", toggleMax);
+    title.addEventListener("dblclick", ev => { if (ev.target.closest(".dwin-ctrl")) return; toggleMax(); });
     // resize (mouse + touch)
     const rz = node.querySelector(".dwin-resize");
     const startResize = (clientX, clientY) => {

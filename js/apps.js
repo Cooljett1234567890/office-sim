@@ -555,7 +555,7 @@ const Apps = (() => {
         <div class="set-body"></div>
       </div>`;
       const nav = body.querySelector(".set-nav"), page = body.querySelector(".set-body");
-      const tabs = [["personalization", "🎨 Personalization"], ["sound", "🔊 Sound"], ["ai", "🤖 AI"], ["about", "ℹ️ About"], ["achievements", "🏆 Achievements"]];
+      const tabs = [["personalization", "🎨 Personalization"], ["sound", "🔊 Sound"], ["ai", "🤖 AI"], ["about", "ℹ️ About"], ["data", "💾 Data"], ["achievements", "🏆 Achievements"]];
       let cur = w.args.tab || "personalization";
       function renderNav() {
         nav.innerHTML = "";
@@ -600,6 +600,55 @@ const Apps = (() => {
           } else {
             page.appendChild(el("p", "ai-hint", "AI module not loaded."));
           }
+        } else if (cur === "data") {
+          page.appendChild(el("h2", "", "Save data"));
+          const plays = (SAVE.arcade && SAVE.arcade.plays) || 0;
+          page.appendChild(el("p", "ai-hint",
+            `Day ${SIM.day} · ${SIM.employees.length} on the payroll · $${Math.round(SAVE.company.cash).toLocaleString()} in the bank · `
+            + `${SAVE.achievements.length}/${ACHIEVEMENTS.length} achievements · ${plays} arcade games played.`));
+
+          const expRow = el("div", "set-row", "<label>Backup</label>");
+          const exp = el("button", "btn", "⬇️ Export save file");
+          exp.addEventListener("click", () => {
+            try {
+              const blob = new Blob([Persistence.exportSave()], { type: "application/json" });
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(blob);
+              a.download = `synergy-labs-day${SIM.day}.json`;
+              document.body.appendChild(a); a.click(); a.remove();
+              setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+              officeToast("💾 Save exported. Keep it somewhere safe.");
+            } catch (e) { officeToast("⚠️ Export failed: " + e.message); }
+          });
+          expRow.appendChild(exp); page.appendChild(expRow);
+
+          const impRow = el("div", "set-row", "<label>Restore from a backup</label>");
+          const imp = el("button", "btn", "⬆️ Import save file");
+          const file = el("input", "inp");
+          file.type = "file"; file.accept = "application/json,.json"; file.style.display = "none";
+          imp.addEventListener("click", () => file.click());
+          file.addEventListener("change", () => {
+            const f = file.files && file.files[0];
+            if (!f) return;
+            const rd = new FileReader();
+            rd.onload = () => {
+              try {
+                Persistence.importSave(String(rd.result));
+                location.reload();
+              } catch (e) { officeToast("⚠️ That file is not a Synergy Labs save."); }
+            };
+            rd.readAsText(f);
+          });
+          impRow.append(imp, file); page.appendChild(impRow);
+          page.appendChild(el("p", "ai-hint", "Importing replaces the current company. Export first if you are unsure."));
+
+          const resetRow = el("div", "set-row", "<label>Danger zone</label>");
+          const reset = el("button", "btn", "🗑 Start a brand new company");
+          reset.addEventListener("click", () => {
+            UI.confirm("Start over?", "This wipes the company, the crew, achievements and every save on this machine. Your AI key stays.", { ok: "Wipe it", danger: true })
+              .then(yes => { if (!yes) return; Persistence.wipe(); location.reload(); });
+          });
+          resetRow.appendChild(reset); page.appendChild(resetRow);
         } else if (cur === "about") {
           page.appendChild(el("h2", "", "About this PC"));
           page.appendChild(el("div", "", `
@@ -742,6 +791,18 @@ const Apps = (() => {
           });
           list.appendChild(d);
         });
+        // mark every message read
+        const readAll = el("button", "btn", "✓ Mark all read");
+        readAll.style.margin = "10px 0 10px 10px";
+        readAll.addEventListener("click", () => {
+          let n = 0;
+          for (const m of mails) if (m.unread) { m.unread = false; n++; }
+          Persistence.markDirty();
+          renderList();
+          Audio2.click();
+          officeToast(n ? `📭 ${n} message${n === 1 ? "" : "s"} marked read.` : "Nothing unread. Suspicious.");
+        });
+        list.appendChild(readAll);
         // compose button
         const comp = el("button", "btn", "✏️ Compose");
         comp.style.margin = "10px";

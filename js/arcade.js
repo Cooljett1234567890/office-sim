@@ -572,6 +572,235 @@ const Arcade = (() => {
     });
   }
 
+  /* ---------- Rubber Duck Debug: Simon with a very patient duck ---------- */
+  function rubberDuck() {
+    shell("Rubber Duck Debug", "🦆", "Watch the duck, then repeat the sequence. It grows every round.", api => {
+      const wrap = el("div", "duck-wrap");
+      const status = el("div", "duck-status", "Press start. The duck has notes.");
+      const grid = el("div", "duck-grid");
+      const PADS = [
+        { key: "q", label: "console.log", color: "#4f8cff" },
+        { key: "w", label: "throw", color: "#59c98f" },
+        { key: "a", label: "await", color: "#e8b24a" },
+        { key: "s", label: "return", color: "#e5647c" },
+      ];
+      const padEls = PADS.map(p => {
+        const b = el("button", "duck-pad", `<span class="dp-key">${p.key.toUpperCase()}</span><span class="dp-label">${p.label}</span>`);
+        b.style.setProperty("--pad", p.color);
+        grid.appendChild(b);
+        return b;
+      });
+      const startBtn = el("button", "ui-btn primary duck-start", "▶ Start the duck");
+      wrap.append(status, grid, startBtn);
+      api.wrap.appendChild(wrap);
+
+      let seq = [], round = 0, idx = 0, score = 0, lives = 3, showing = false, running = false, over = false;
+      const timers = [];
+      const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
+
+      function flash(i, ms) {
+        padEls[i].classList.add("lit");
+        if (window.Audio2) Audio2.click();
+        later(() => padEls[i].classList.remove("lit"), ms || 260);
+      }
+      function showSequence(done) {
+        showing = true;
+        let i = 0;
+        const step = () => {
+          if (over) return;
+          if (i >= seq.length) { showing = false; running = true; done(); return; }
+          flash(seq[i], 300);
+          i++;
+          later(step, 520);
+        };
+        later(step, 420);
+      }
+      function nextRound() {
+        if (over) return;
+        round++;
+        if (round === 5) unlockAchievement("duckWin");
+        status.textContent = `Round ${round} · ${seq.length + 1} beats · ❤️ ${"❤️".repeat(Math.max(0, lives))}`;
+        seq.push((Math.random() * 4) | 0);
+        idx = 0;
+        showSequence(() => { status.textContent = `Your turn — ${seq.length} beats`; });
+      }
+      function press(i) {
+        if (over || showing || !running) return;
+        flash(i, 180);
+        if (seq[idx] === i) {
+          idx++;
+          score += 10 + round * 2;
+          api.setScore(score);
+          if (idx >= seq.length) { running = false; later(nextRound, 650); }
+        } else {
+          lives--;
+          api.setLife("❤️".repeat(Math.max(0, lives)));
+          status.textContent = "The duck sighs. Wrong beat.";
+          if (window.Audio2) Audio2.error();
+          if (lives <= 0) {
+            over = true;
+            api.end("lose", `The duck has escalated to your manager. ${score} points, round ${round}.`, score);
+            return;
+          }
+          showing = false; running = true; idx = 0;
+          showSequence(() => { status.textContent = "Again — from the top."; });
+        }
+      }
+      padEls.forEach((b, i) => b.addEventListener("click", () => press(i)));
+      const keyMap = { q: 0, w: 1, a: 2, s: 3 };
+      const onKey = e => { const i = keyMap[e.key.toLowerCase()]; if (i === undefined) return; e.preventDefault(); press(i); };
+      window.addEventListener("keydown", onKey);
+      startBtn.addEventListener("click", () => {
+        startBtn.remove();
+        running = false;
+        nextRound();
+      });
+      api.setLife("❤️❤️❤️");
+      api.onCleanup(() => { over = true; timers.forEach(clearTimeout); window.removeEventListener("keydown", onKey); });
+    });
+  }
+
+  /* ---------- Standup Speedrun: say the right nothing ---------- */
+  function standupSpeedrun() {
+    const QUESTIONS = [
+      { q: "Standup starts. What's the move?", a: ["\"Blocked on nothing, shipping today.\"", "\"I have been reading about the incident for 40 minutes.\"", "\"Ask Greg.\"", "\"Is this the standup for the other standup?\""], good: 0 },
+      { q: "The lead asks how the migration is going.", a: ["\"Which migration?\"", "\"On track.\"", "\"I see it in my calendar.\"", "\"Depends what you mean by migration.\""], good: 1 },
+      { q: "Someone mentions the outage from yesterday.", a: ["\"That was a browser thing.\"", "\"We don't talk about it.\"", "\"Root cause was identified and the runbook is updated.\"", "\"I was on a call.\""], good: 2 },
+      { q: "The PM wants an ETA for the thing you have not started.", a: ["\"End of week, probably.\"", "\"You'll be the first to know.\"", "\"It's in the backlog.\"", "\"Let me break that down and send a note.\""], good: 3 },
+      { q: "Your demo crashes in front of everyone.", a: ["\"That's the staging build.\"", "\"Good catch by this environment.\"", "\"It works locally, so it works.\"", "Blame the Wi-Fi loudly."], good: 0 },
+      { q: "A stakeholder asks about 'the AI thing'.", a: ["\"It is doing great.\"", "\"We are exploring the space.\"", "\"There is a pilot with clear success criteria.\"", "\"Which AI thing?\""], good: 2 },
+      { q: "The scrum master asks for one word about your week.", a: ["\"Fine.\"", "\"Productive.\"", "\"Aligned.\"", "\"Existential.\""], good: 1 },
+      { q: "The CTO asks a question you don't know the answer to.", a: ["Guess confidently.", "\"Great question — I'll follow up with numbers.\"", "\"Ask Greg.\"", "Stare into the middle distance."], good: 1 },
+    ].map(x => ({ q: x.q, a: x.a, good: x.good }));
+
+    shell("Standup Speedrun", "☕", "Answer fast. Answer safe. Utter nothing incriminating.", api => {
+      const wrap = el("div", "stand-wrap");
+      const qEl = el("div", "stand-q");
+      const bar = el("div", "stand-bar", "<i></i>");
+      const opts = el("div", "stand-opts");
+      wrap.append(qEl, bar, opts);
+      api.wrap.appendChild(wrap);
+
+      let i = 0, score = 0, lives = 3, over = false, deadline = 0, raf = 0, answered = false;
+      const perQ = 6500;
+
+      function render() {
+        answered = false;
+        const q = QUESTIONS[i];
+        qEl.textContent = q.q;
+        opts.innerHTML = "";
+        q.a.forEach((text, k) => {
+          const b = el("button", "stand-opt", `<b>${k + 1}</b> ${text}`);
+          b.addEventListener("click", () => answer(k, b));
+          opts.appendChild(b);
+        });
+        deadline = performance.now() + perQ;
+        loop(performance.now());
+      }
+      function answer(k, btn) {
+        if (over || answered) return;
+        answered = true;
+        const q = QUESTIONS[i];
+        const left = Math.max(0, deadline - performance.now());
+        if (k === q.good) {
+          score += 40 + Math.round(left / 100);
+          btn.classList.add("good");
+          if (window.Audio2) Audio2.pop();
+        } else {
+          lives--;
+          btn.classList.add("bad");
+          opts.querySelectorAll(".stand-opt")[q.good].classList.add("good");
+          if (window.Audio2) Audio2.error();
+          api.setLife("❤️".repeat(Math.max(0, lives)));
+          if (lives <= 0) {
+            over = true;
+            api.end("lose", `You said the quiet part out loud. ${score} points.`, score);
+            return;
+          }
+        }
+        api.setScore(score);
+        i++;
+        setTimeout(() => {
+          if (over) return;
+          if (i >= QUESTIONS.length) { over = true; unlockAchievement("standupWin"); api.end("win", `Standup survived. Nobody knows anything. ${score} points.`, score); return; }
+          render();
+        }, 620);
+      }
+      function loop(now) {
+        if (over || answered) return;
+        const frac = clamp((deadline - now) / perQ, 0, 1);
+        bar.firstChild.style.width = (frac * 100) + "%";
+        bar.firstChild.style.background = frac > 0.5 ? "#59c98f" : frac > 0.25 ? "#e8b24a" : "#e5647c";
+        if (frac <= 0) { answer(-1, el("div")); return; }
+        raf = requestAnimationFrame(loop);
+      }
+      api.setLife("❤️❤️❤️");
+      render();
+      api.onCleanup(() => { over = true; cancelAnimationFrame(raf); });
+    });
+  }
+
+  /* ---------- Deploy Freeze: hit the window before it closes ---------- */
+  function deployFreeze() {
+    shell("Deploy Freeze", "🚀", "Click while the marker is inside the green window. Ship it.", api => {
+      const cv = el("canvas", "arc-canvas"); cv.width = 720; cv.height = 420;
+      api.wrap.appendChild(cv);
+      const c = cv.getContext("2d");
+      const BAR = { x: 90, y: 300, w: 540, h: 26 };
+      let pos = 0, dir = 1, speed = 0.55, zone = 0.42, zoneW = 0.16, round = 1, score = 0, lives = 3, over = false, raf, last = performance.now();
+
+      function newZone() {
+        zoneW = Math.max(0.05, 0.16 - round * 0.008);
+        zone = rnd(0.06, 0.94 - zoneW);
+        speed = 0.5 + round * 0.055;
+      }
+      function click() {
+        if (over) return;
+        const hit = pos >= zone && pos <= zone + zoneW;
+        if (hit) {
+          score += 30 + round * 6;
+          round++;
+          if (window.Audio2) Audio2.pop();
+          api.setScore(score);
+          if (round > 10) { over = true; unlockAchievement("deployWin"); api.end("win", `Ten clean deploys. The on-call engineer sleeps. ${score} points.`, score); return; }
+          newZone();
+        } else {
+          lives--;
+          if (window.Audio2) Audio2.error();
+          api.setLife("❤️".repeat(Math.max(0, lives)));
+          if (lives <= 0) { over = true; api.end("lose", `Rolled back at 03:14. ${score} points.`, score); return; }
+        }
+      }
+      cv.addEventListener("mousedown", click);
+      const onKey = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); click(); } };
+      window.addEventListener("keydown", onKey);
+      function loop(now) {
+        if (over) return;
+        const dt = Math.min((now - last) / 1000, 0.05); last = now;
+        pos += dir * speed * dt;
+        if (pos >= 1) { pos = 1; dir = -1; }
+        if (pos <= 0) { pos = 0; dir = 1; }
+        c.fillStyle = "#0a1220"; c.fillRect(0, 0, 720, 420);
+        c.fillStyle = "#1b2740"; c.fillRect(BAR.x, BAR.y, BAR.w, BAR.h);
+        c.fillStyle = "#2a3a5c"; c.fillRect(BAR.x, BAR.y - 46, BAR.w, 18);
+        c.fillStyle = "rgba(89,201,143,.85)";
+        c.fillRect(BAR.x + zone * BAR.w, BAR.y - 46, zoneW * BAR.w, 18);
+        const mx = BAR.x + pos * BAR.w;
+        c.fillStyle = "#fff"; c.fillRect(mx - 2, BAR.y - 8, 4, BAR.h + 16);
+        c.fillStyle = "#8fb4ff"; c.font = "600 13px Segoe UI";
+        c.fillText(`ROUND ${round}/10`, 26, 40);
+        c.fillText(`window ${(zoneW * 100).toFixed(0)}%`, 26, 62);
+        c.fillStyle = "#c8cfe0"; c.font = "500 12px Segoe UI";
+        c.fillText("click or press SPACE when the marker is in the green", 26, 400);
+        raf = requestAnimationFrame(loop);
+      }
+      newZone();
+      api.setLife("❤️❤️❤️");
+      raf = requestAnimationFrame(loop);
+      api.onCleanup(() => { over = true; cancelAnimationFrame(raf); window.removeEventListener("keydown", onKey); });
+    });
+  }
+
   /* ================= registry ================= */
   const GAMES = [
     { id: "bug", name: "Bug Squash", icon: "🐛", desc: "Click the bugs. Don't click the pull requests.", run: bugSquash, unlock: null },
@@ -583,6 +812,9 @@ const Arcade = (() => {
     { id: "whack", name: "Whack-a-Manager", icon: "📋", desc: "Accept meetings, dodge the 'quick sync'.", run: whackManager, unlock: null },
     { id: "merge", name: "Merge the Metrics", icon: "🔢", desc: "Slide tiles, merge numbers, reach 256.", run: mergeTiles, unlock: null },
     { id: "budget", name: "Budget Balance", icon: "⚖️", desc: "Tap healthy cells only.", run: budgetBalance, unlock: null },
+    { id: "duck", name: "Rubber Duck Debug", icon: "🦆", desc: "Repeat the duck's sequence. It grows.", run: rubberDuck, unlock: null },
+    { id: "standup", name: "Standup Speedrun", icon: "☕", desc: "Answer fast. Say nothing incriminating.", run: standupSpeedrun, unlock: null },
+    { id: "deploy", name: "Deploy Freeze", icon: "🚀", desc: "Hit the deployment window. Ten times.", run: deployFreeze, unlock: null },
   ];
 
   function play(id) {

@@ -5,7 +5,8 @@ const SIM = {
   day: 1,
   minutes: 8 * 60,          // game minutes since midnight
   speed: 60,                // 1 real second = 1 game minute
-  paused: false,
+  paused: false,        // scripted pause (character creation, cutscenes)
+  userPaused: false,    // the player pressed pause
   employees: [],
   boss: null,               // deprecated NPC boss — the player is the boss now
   player: null,             // live player entity (Player module)
@@ -60,6 +61,9 @@ const ACHIEVEMENTS = [
   { id: "joke",      icon: "🤣", name: "Office Lore",     desc: "Let a running joke reach its final stage." },
   { id: "secret1",   icon: "🕵️", name: "Something's Off", desc: "Note your first contradiction around the office." },
   { id: "secretall", icon: "🧩", name: "Corporate Archaeologist", desc: "Uncover every hidden thread in the company." },
+  { id: "duckWin",   icon: "🦆", name: "Quack Debugger",  desc: "Reach round five of Rubber Duck Debug." },
+  { id: "standupWin",icon: "☕", name: "Say Nothing",     desc: "Survive a full Standup Speedrun." },
+  { id: "deployWin", icon: "🚀", name: "Ship It Friday",  desc: "Land ten clean deploys in Deploy Freeze." },
 ];
 
 function unlockAchievement(id) {

@@ -3,6 +3,30 @@
 
 (function () {
   loadSave();
+  const SPEEDS = [60, 120, 240];      // game minutes per real second x 60
+  let speedIdx = clamp(SAVE.settings.speedIdx | 0, 0, SPEEDS.length - 1);
+  function applySpeed() {
+    SIM.speed = SPEEDS[speedIdx];
+    const b = $("#btn-speed");
+    if (!b) return;
+    if (SIM.userPaused) { b.textContent = "⏸"; b.classList.add("paused"); }
+    else { b.textContent = (SPEEDS[speedIdx] / 60) + "×"; b.classList.remove("paused"); }
+  }
+  /* 1x -> 2x -> 4x -> paused -> back to the speed you paused at */
+  function cycleSpeed() {
+    if (SIM.userPaused) {
+      SIM.userPaused = false;
+    } else if (speedIdx < SPEEDS.length - 1) {
+      speedIdx++;
+      SAVE.settings.speedIdx = speedIdx;
+      writeSave();
+    } else {
+      SIM.userPaused = true;
+    }
+    applySpeed();
+    if (SIM.userPaused) officeToast("⏸ Clock paused. Press P or the button to resume.");
+  }
+
   // restore purchased annex desks before reviving the crew
   for (let i = 0; i < (SAVE.expandedDesks || 0); i++) {
     if (!DESKS.some(d => d === ANNEX_DESKS[i])) DESKS.push(ANNEX_DESKS[i]);
@@ -25,7 +49,7 @@
     const dt = clamp(now - last, 0, 60); last = now;
     const dts = dt / 1000; // seconds — all sim timers are seconds
     const t = now;
-    if (!SIM.paused) {
+    if (!SIM.paused && !SIM.userPaused) {
       Events.update(dts);
       Employees.update(dts);
       Player.update(dts);
@@ -213,6 +237,7 @@
         if (k === "q") { Player.standUp(); }
         if (k === "g") Arcade.lobby();
         if (k === "o") GrowthPanel.open();
+        if (k === "p") cycleSpeed();
       }
       if (e.key === "Escape") {
         if (Interact.open) { Interact.close(); return; }
@@ -299,6 +324,8 @@
 
   /* ---------------- buttons ---------------- */
   function bindButtons() {
+    applySpeed();
+    $("#btn-speed").addEventListener("click", () => { Audio2.click(); cycleSpeed(); });
     $("#btn-arcade").addEventListener("click", () => { Audio2.click(); Arcade.lobby(); });
     $("#btn-growth").addEventListener("click", () => { Audio2.click(); GrowthPanel.open(); });
     $("#btn-mute").addEventListener("click", () => {
