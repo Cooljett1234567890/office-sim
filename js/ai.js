@@ -175,7 +175,13 @@ const AI = (() => {
     });
     if (!res.ok) {
       const txt = await res.text().catch(() => "");
-      const err = new Error("HTTP " + res.status + (txt ? " " + txt.slice(0, 140) : ""));
+      // surface the provider's own words: "User not found.", "Insufficient credits", …
+      let detail = "";
+      try {
+        const j = JSON.parse(txt);
+        detail = (j && j.error && (j.error.message || j.error.type)) || (j && j.message) || "";
+      } catch (e) { detail = txt; }
+      const err = new Error("HTTP " + res.status + (detail ? " — " + String(detail).slice(0, 160) : ""));
       err.status = res.status;
       throw err;
     }
@@ -213,7 +219,7 @@ const AI = (() => {
     const delays = [60, 120, 300, 600]; // seconds
     const secs = delays[Math.min(backoffLevel - 1, delays.length - 1)];
     backoffUntil = Date.now() + secs * 1000;
-    lastError = (err && (err.status ? "HTTP " + err.status : err.message)) || String(err || "request failed");
+    lastError = (err && err.message) || String(err || "request failed");
     persist();
   }
   function succeed() { backoffLevel = 0; backoffUntil = 0; }
@@ -552,7 +558,7 @@ const AI = (() => {
         return { ok: true, msg: "Connected. Model replied: " + String(text || "(empty)").slice(0, 40) };
       } finally { busy = wasBusy; }
     } catch (e) {
-      return { ok: false, msg: e.status === 401 ? "401 unauthorized — bad key" : (e.message || "request failed") };
+      return { ok: false, msg: e.status === 401 ? "401 unauthorized — the provider rejected this key" : (e.message || "request failed") };
     }
   }
 
