@@ -48,6 +48,8 @@ const AI = (() => {
   let nextDripAt = 0;
   let nextEmailDripAt = 0;
   let backoffUntil = 0;
+  let lastLineAt = 0;      // when AI last produced a chat line (0 = never this session)
+  let lastError = "";      // last failure, shown in Settings so a broken key is debuggable
   let backoffLevel = 0;
   let started = false;
 
@@ -68,6 +70,8 @@ const AI = (() => {
     lastEmailAt = parsed.lastEmailAt || 0;
     backoffLevel = parsed.backoffLevel || 0;
     backoffUntil = parsed.backoffUntil || 0;
+    lastError = parsed.lastError || "";
+    lastLineAt = parsed.lastLineAt || 0;
   }
 
   function persist() {
@@ -79,7 +83,7 @@ const AI = (() => {
         skippedSetup: cfg.skippedSetup, chatMinSec: cfg.chatMinSec, emailMinSec: cfg.emailMinSec,
         chatQueue: chatQueue.slice(0, 60), emailQueue: emailQueue.slice(0, 30),
         recentChat: recentChat.slice(-40), recentSubjects: recentSubjects.slice(-40),
-        lastChatAt, lastEmailAt, backoffLevel, backoffUntil,
+        lastChatAt, lastEmailAt, backoffLevel, backoffUntil, lastError, lastLineAt,
       }));
     } catch (e) { /* quota — never fatal */ }
   }
@@ -87,6 +91,12 @@ const AI = (() => {
   function hasKey() { return !!(cfg && cfg.key && cfg.key.trim()); }
   function isEnabled() { return !!(cfg && cfg.enabled && hasKey()); }
   function hasQueued() { return chatQueue.length > 0 || emailQueue.length > 0; }
+  /* Live = actually producing. A key that is enabled but failing, backing off, or
+     not yet warmed up must NOT suppress the canned office chatter. */
+  function isLive() {
+    if (!isEnabled() || inBackoff()) return false;
+    return chatQueue.length > 0 || (lastLineAt > 0 && Date.now() - lastLineAt < 120000);
+  }
   function config() { return cfg; }
 
   /* ---------- validators ---------- */
@@ -170,9 +180,11 @@ const AI = (() => {
       throw err;
     }
     const data = await res.json();
-    const content = data && data.choices && data.choices[0] && data.choices[0].message
-      ? data.choices[0].message.content : "";
-    return typeof content === "string" ? content : "";
+    const msg = data && data.choices && data.choices[0] && data.choices[0].message;
+    const content = msg ? msg.content : "";
+    if (typeof content === "string") return content;
+    if (Array.isArray(content)) return content.map(c => (c && (c.text || c.content)) || "").join("");
+    return "";
   }
 
   function parseJSONArray(text) {
@@ -181,9 +193,18 @@ const AI = (() => {
     t = t.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
     const s = t.indexOf("["), e = t.lastIndexOf("]");
     if (s === -1 || e === -1 || e < s) return [];
+    const body = t.slice(s, e + 1);
     let arr;
-    try { arr = JSON.parse(t.slice(s, e + 1)); } catch (err) { return []; }
-    return Array.isArray(arr) ? arr : [];
+    try { arr = JSON.parse(body); } catch (err) { arr = null; }
+    if (Array.isArray(arr)) return arr;
+    // a cut-off reply still carries usable objects — pull them out one by one
+    const out = [];
+    const re = /\{[^{}]*\}/g;
+    let m;
+    while ((m = re.exec(body))) {
+      try { out.push(JSON.parse(m[0])); } catch (e) { /* skip the mangled one */ }
+    }
+    return out;
   }
 
   /* ---------- error / backoff handling ---------- */
@@ -192,6 +213,7 @@ const AI = (() => {
     const delays = [60, 120, 300, 600]; // seconds
     const secs = delays[Math.min(backoffLevel - 1, delays.length - 1)];
     backoffUntil = Date.now() + secs * 1000;
+    lastError = (err && (err.status ? "HTTP " + err.status : err.message)) || String(err || "request failed");
     persist();
   }
   function succeed() { backoffLevel = 0; backoffUntil = 0; }
@@ -219,7 +241,7 @@ const AI = (() => {
     try {
       const text = await complete(
         [{ role: "system", content: sys }, { role: "user", content: user }],
-        600, 1.0
+        900, 1.0
       );
       const arr = parseJSONArray(text);
       const seen = new Set(recentChat.map(l => (l.text || "").toLowerCase()));
@@ -319,6 +341,7 @@ const AI = (() => {
     if (!chatQueue.length || !window.Apps || !Apps.pushChat) return;
     const line = chatQueue.shift();
     Apps.pushChat(line.channel || pickChannel(), line.speaker, line.text);
+    lastLineAt = Date.now();
     recentChat.push(line);
     if (recentChat.length > 60) recentChat = recentChat.slice(-60);
     persist();
@@ -364,7 +387,7 @@ const AI = (() => {
 
     // drip queued chat lines at 8–25s, faster if a player message is pending
     if (chatQueue.length) {
-      if (!nextDripAt) nextDripAt = now + 4000 + Math.random() * 4000;
+      if (!nextDripAt) nextDripAt = now + 2000 + Math.random() * 3500;
       if (now >= nextDripAt) {
         dripChat();
         const base = pendingPlayer ? rnd(3000, 7000) : rnd(8000, 25000);
@@ -465,6 +488,9 @@ const AI = (() => {
       const link = el("p", "ai-hint", `Get a free key: <a href="${PRESETS[cfg.provider].keyUrl}" target="_blank" rel="noopener">${PRESETS[cfg.provider].keyUrl}</a>`);
       container.appendChild(link);
     }
+    container.appendChild(el("p", "ai-hint",
+      "The game calls the provider straight from this browser tab, so the provider must allow browser requests (CORS). "
+      + "Groq, OpenRouter and Gemini do. NVIDIA NIM and most local/enterprise gateways do not — use a custom proxy if you need one."));
 
     // frequency
     const fRow = row("Chat frequency");
@@ -505,10 +531,11 @@ const AI = (() => {
   }
 
   function aiStatusHtml() {
-    if (!hasKey()) return `<span class="ai-badge off">● offline</span> Using canned office chatter. Add a key to bring the NPCs to life.`;
-    if (!cfg.enabled) return `<span class="ai-badge off">● paused</span> Key saved, AI chat & email are switched off.`;
-    if (inBackoff()) return `<span class="ai-badge warn">● backing off</span> The provider is rate-limiting or unreachable; canned lines cover until it clears.`;
-    return `<span class="ai-badge on">● live</span> ${PRESETS[cfg.provider].label} · ${cfg.model || "no model"}`;
+    const err = lastError ? ` <span class="ai-err">Last error: ${String(lastError).slice(0, 160)}</span>` : "";
+    if (!hasKey()) return `<span class="ai-badge off">● offline</span> Using canned office chatter. Add a key to bring the NPCs to life.${err}`;
+    if (!cfg.enabled) return `<span class="ai-badge off">● paused</span> Key saved, AI chat & email are switched off.${err}`;
+    if (inBackoff()) return `<span class="ai-badge warn">● backing off</span> The provider refused or the request failed — canned lines cover until it clears.${err}`;
+    return `<span class="ai-badge on">● live</span> ${PRESETS[cfg.provider].label} · ${cfg.model || "no model"}${err}`;
   }
 
   async function testConnection() {
@@ -595,7 +622,7 @@ const AI = (() => {
   }
 
   return {
-    init, update, config, isEnabled, hasKey, hasQueued, inBackoff,
+    init, update, config, isEnabled, isLive, hasKey, hasQueued, inBackoff,
     notePlayer, renderSettings, showSetup, testConnection, aiStatusHtml,
     get PRESETS() { return PRESETS; },
   };

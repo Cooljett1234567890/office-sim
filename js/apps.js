@@ -679,7 +679,7 @@ const Apps = (() => {
         CHATS[cur].push({ who: emp.name, text });
         inp.value = "";
         // Let the AI reply to the player when it's live; otherwise fall back to canned reply.
-        if (window.AI && AI.isEnabled()) {
+        if (window.AI && AI.isLive && AI.isLive()) {
           AI.notePlayer(cur, emp.name, text);
         } else {
           setTimeout(() => {
@@ -697,7 +697,7 @@ const Apps = (() => {
         // the channel on screen has been read
         if (chatUnread[cur]) { chatUnread[cur] = 0; renderSide(); }
         // If AI is live, it drips its own lines via pushChat; don't double up with canned.
-        const aiLive = window.AI && AI.isEnabled();
+        const aiLive = window.AI && AI.isLive && AI.isLive();
         if (!aiLive && Math.random() < 0.25) {
           const colleague = pick(SIM.employees);
           CHATS[cur].push({ who: colleague.name, text: pick(GOSSIP_LINES) });

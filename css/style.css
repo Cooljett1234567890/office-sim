@@ -706,3 +706,4 @@ body { overscroll-behavior: none; }
 .ai-test-result.bad { color: #ff9a9a; }
 .ai-setup { max-width: 620px; }
 .ai-setup .set-row input.inp { width: 100%; }
+.ai-err { display: block; margin-top: 4px; font-size: 11px; color: #ff9a9a; font-family: ui-monospace, monospace; word-break: break-word; }
